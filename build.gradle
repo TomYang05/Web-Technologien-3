@@ -19,10 +19,22 @@ repositories {
 
 dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+	runtimeOnly 'org.postgresql:postgresql'
+	// Lokale Entwicklung ohne PostgreSQL: H2 nur für bootRun, nicht im JAR für Render
+	developmentOnly 'com.h2database:h2'
 	testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+	// Tests laufen mit einer H2-Datenbank im Speicher statt mit PostgreSQL
+	testRuntimeOnly 'com.h2database:h2'
+}
+
+// ./gradlew bootRun startet lokal mit dem Profil "local" (H2-Datei statt PostgreSQL)
+tasks.named('bootRun') {
+	systemProperty 'spring.profiles.active', System.getenv('SPRING_PROFILES_ACTIVE') ?: 'local'
 }
 
 tasks.named('test') {
 	useJUnitPlatform()
+	systemProperty 'spring.profiles.active', 'test'
 }

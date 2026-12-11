@@ -7,7 +7,7 @@ import static com.example.demo.LessonFactory.learn;
 import static com.example.demo.LessonFactory.lesson;
 import static com.example.demo.LessonFactory.read;
 
-/** Meilenstein 4: Daten dauerhaft in einer PostgreSQL-Datenbank speichern. Im Projekt-Code noch geplant. */
+/** Meilenstein 4: Lektionen und Fortschritt dauerhaft in einer PostgreSQL-Datenbank speichern. */
 final class MilestoneFour {
 
     private MilestoneFour() {
@@ -15,14 +15,14 @@ final class MilestoneFour {
 
     static Milestone create() {
         return new Milestone(4, "Datenbank & Persistenz",
-                "Lektionen und Lernfortschritt liegen dauerhaft in einer PostgreSQL-Datenbank.", false, List.of(
+                "Lektionen und Lernfortschritt liegen dauerhaft in einer PostgreSQL-Datenbank.", true, List.of(
 
                 lesson(4, 1, "Warum eine Datenbank?",
                         "Du verstehst, warum Daten aus dem Arbeitsspeicher verschwinden und wie Tabellen sie aufbewahren.",
                         read("Das Problem", """
-                                Bis jetzt stehen alle Lektionen fest im Java-Code, und dein Fortschritt liegt \
-                                nur im Browser. Startet der Server neu, ist alles, was er im Arbeitsspeicher \
-                                hatte, weg. Wechselst du den Browser, ist dein Fortschritt weg.
+                                Vor M4 standen alle Lektionen fest im Java-Code, und dein Fortschritt lag nur \
+                                im Browser. Startet der Server neu, ist alles, was er im Arbeitsspeicher hatte, \
+                                weg. Wechselst du den Browser, ist dein Fortschritt weg.
 
                                 Eine Datenbank speichert Daten dauerhaft auf der Festplatte des Servers. Alle \
                                 Nutzer und alle Geräte sehen denselben Stand.
@@ -156,7 +156,8 @@ final class MilestoneFour {
                                 Datenbank die id selbst.
 
                                 Records gehen hier nicht: JPA braucht einen leeren Konstruktor und veränderbare \
-                                Felder. Darum werden aus unseren Records später Klassen.
+                                Felder. Darum gibt es im Backend neben den Records eigene Entity-Klassen wie \
+                                `LessonEntity`, `TaskEntity` und `ProgressEntry`.
                                 """, """
                                 @Entity
                                 public class ProgressEntry {
@@ -318,9 +319,10 @@ final class MilestoneFour {
                 lesson(4, 7, "Fortschritt speichern",
                         "Du kannst den Lernfortschritt per POST in der Datenbank speichern. Damit ist M4 geschafft.",
                         read("Vom Browser in die Datenbank", """
-                                Heute speichert `progress.ts` den Fortschritt im localStorage. Mit M4 schickt \
-                                das Frontend das Ergebnis einer Lektion an das Backend, und das speichert es in \
-                                der Datenbank. Neu angelegte Daten beantwortet man mit `201 Created`.
+                                Vor M4 hat `progress.ts` den Fortschritt im localStorage gespeichert. Seit M4 \
+                                schickt das Frontend das Ergebnis einer Lektion an das Backend, und das speichert \
+                                es in der Datenbank. Neu angelegte Daten beantwortet man mit `201 Created`, ein \
+                                verbessertes Ergebnis für eine vorhandene Zeile mit `200 OK`.
                                 """, """
                                 record ProgressRequest(int lessonId, int xp, int accuracy) {}
 
@@ -331,16 +333,31 @@ final class MilestoneFour {
                                     return ResponseEntity.status(HttpStatus.CREATED).body(entry);
                                 }
                                 """),
-                        read("Im Frontend", """
-                                `recordResult` in `progress.ts` ruft dann statt `localStorage.setItem` die API \
-                                auf. Weil alle Seiten nur `recordResult` und `lessonState` benutzen, ändert sich \
-                                an den Komponenten nichts. Genau dafür ist die Logik in einer eigenen Datei.
+                        read("Wessen Fortschritt?", """
+                                Ohne Login weiß das Backend nicht, wer gerade fragt. Darum erzeugt jeder Browser \
+                                einmal eine zufällige ID (eine UUID) und schickt sie bei jeder Anfrage im Header \
+                                `X-Learner-Id` mit. So hat jeder Browser seinen eigenen Fortschritt.
+
+                                Mit dem Login in M5 tritt an die Stelle dieser ID der angemeldete Nutzer.
                                 """, """
-                                export async function recordResult(lessonId: number, xp: number, accuracy: number) {
-                                  await fetch(`${baseUrl}/api/progress`, {
+                                @GetMapping("/api/progress")
+                                public List<ProgressView> all(@RequestHeader("X-Learner-Id") String learnerId) {
+                                    return repository.findByLearnerIdOrderByLessonIdAsc(learnerId).stream()
+                                            .map(ProgressView::of)
+                                            .toList();
+                                }
+                                """),
+                        read("Im Frontend", """
+                                `recordResult` in `progress.ts` ruft jetzt statt `localStorage.setItem` die API \
+                                auf. Weil alle Seiten nur `recordResult` und `lessonState` benutzen, hat sich an \
+                                den Komponenten fast nichts geändert. Genau dafür ist die Logik in einer eigenen \
+                                Datei.
+                                """, """
+                                export function saveProgress(entry: ProgressEntry): Promise<ProgressEntry> {
+                                  return request('/api/progress', {
                                     method: 'POST',
-                                    headers: { 'Content-Type': 'application/json' },
-                                    body: JSON.stringify({ lessonId, xp, accuracy }),
+                                    headers: { 'X-Learner-Id': learnerId(), 'Content-Type': 'application/json' },
+                                    body: JSON.stringify(entry),
                                   })
                                 }
                                 """),
