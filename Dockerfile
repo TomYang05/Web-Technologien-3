@@ -10,4 +10,6 @@ WORKDIR /app
 COPY --from=build /app/build/libs/*.jar app.jar
 # Render setzt PORT selbst, application.properties liest ihn aus
 EXPOSE 8080
-ENTRYPOINT ["java", "-jar", "app.jar"]
+# Schneller Start auf Renders kostenlosem Plan (0,1 CPU, 512 MB): nur der schnelle JIT-Compiler,
+# der einfachste Garbage Collector und drei Viertel des Speichers für die JVM
+ENTRYPOINT ["java", "-XX:TieredStopAtLevel=1", "-XX:+UseSerialGC", "-XX:MaxRAMPercentage=75", "-jar", "app.jar"]

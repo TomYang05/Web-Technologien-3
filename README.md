@@ -40,6 +40,13 @@ fehlende Tabellen selbst an.
 | `DB_PASSWORD` | leer | Datenbank-Passwort |
 | `SPRING_PROFILES_ACTIVE` | `local` bei `bootRun` | Lokal gegen PostgreSQL statt H2: auf `default` setzen |
 
+### Hinweis zum kostenlosen Render-Plan
+
+Render legt das Backend nach 15 Minuten ohne Anfragen schlafen. Die nächste Anfrage weckt es, das
+dauert mit 0,1 CPU bis zu etwa zwei Minuten. Das Frontend zeigt währenddessen einen Hinweis. Das
+Dockerfile startet die JVM mit Optionen für schnelleren Start, unveränderte Inhalte werden nicht neu
+eingespielt.
+
 ### Datenbank auf Render
 
 1. Auf Render eine **PostgreSQL**-Datenbank anlegen, in derselben Region wie das Backend.
@@ -113,9 +120,9 @@ milestone 1 ──< n lesson 1 ──< n reading
 progress_entry (learner_id, lesson_id) eindeutig
 ```
 
-- **Die Java-DSL bleibt die Quelle der Inhalte.** `ContentSeeder` löscht beim Start die
-  Inhalts-Tabellen und spielt die Lektionen neu ein. Geänderte Lektionen stehen so nach einem
-  Neustart in der Datenbank.
+- **Die Java-DSL bleibt die Quelle der Inhalte.** `ContentSeeder` vergleicht beim Start einen
+  Fingerabdruck (SHA-256) der DSL mit dem in `content_version`. Nur wenn sich etwas geändert hat,
+  löscht er die Inhalts-Tabellen und spielt die Lektionen neu ein.
 - **Der Fortschritt ist davon getrennt.** `progress_entry` verweist nur über die Lektions-ID auf eine
   Lektion und übersteht deshalb das Neu-Einspielen.
 - `implemented = false` (M5) heißt: Die Lektionen sind schon in der App, im Projekt-Code ist der
